@@ -1,0 +1,6 @@
+tests:
+  - promql_expr_test:
+      - expr: count_over_time(vector(1)[3h:1s])
+        eval_time: 3h
+        exp_samples:
+          - value: 10800

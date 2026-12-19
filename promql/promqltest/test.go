@@ -14,6 +14,7 @@
 package promqltest
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"errors"
@@ -1932,6 +1933,9 @@ type LazyLoaderOpts struct {
 	// Currently defaults to false, matches the "promql-delayed-name-removal"
 	// feature flag.
 	EnableDelayedNameRemoval bool
+	// MaxSamples limits the number of samples a query can load into memory.
+	// Zero defaults to DefaultMaxSamplesPerQuery.
+	MaxSamples int
 	// StartTime is the start time for the test. If zero, defaults to Unix epoch.
 	StartTime time.Time
 	// Parser is the parser the loaded queries and rules are evaluated with. If
@@ -2002,7 +2006,7 @@ func (ll *LazyLoader) clear() error {
 	opts := promql.EngineOpts{
 		Logger:                   nil,
 		Reg:                      nil,
-		MaxSamples:               10000,
+		MaxSamples:               cmp.Or(ll.opts.MaxSamples, DefaultMaxSamplesPerQuery),
 		Timeout:                  100 * time.Second,
 		NoStepSubqueryIntervalFn: func(int64) int64 { return durationMilliseconds(ll.SubqueryInterval) },
 		EnableAtModifier:         ll.opts.EnableAtModifier,

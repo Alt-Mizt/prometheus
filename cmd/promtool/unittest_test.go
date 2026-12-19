@@ -17,6 +17,7 @@ import (
 	"bytes"
 	"encoding/xml"
 	"fmt"
+	"os/exec"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -177,6 +178,30 @@ func TestRulesUnitTest(t *testing.T) {
 			}
 		})
 	}
+
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		wantErr string
+	}{
+		{name: "Default sample limit", args: []string{"testdata/max-samples.yml"}, wantErr: "too many samples"},
+		{name: "Lower sample limit", args: []string{"--query.max-samples=1", "testdata/unittest.yml"}, wantErr: "too many samples"},
+		{name: "Raised sample limit", args: []string{"--query.max-samples=50000", "testdata/max-samples.yml"}},
+		{name: "Disabled sample limit", args: []string{"--query.max-samples=0", "testdata/max-samples.yml"}},
+		{name: "Negative sample limit", args: []string{"--query.max-samples=-1", "testdata/max-samples.yml"}, wantErr: "must be non-negative"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := append([]string{"-test.main", "test", "rules"}, tc.args...)
+			out, err := exec.CommandContext(t.Context(), promtoolPath, args...).CombinedOutput()
+			if tc.wantErr != "" {
+				require.Error(t, err)
+				require.Contains(t, string(out), tc.wantErr)
+				return
+			}
+			require.NoErrorf(t, err, "%s", out)
+		})
+	}
+
 	t.Run("Junit xml output ", func(t *testing.T) {
 		t.Parallel()
 		var buf bytes.Buffer

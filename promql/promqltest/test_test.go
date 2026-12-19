@@ -173,6 +173,39 @@ func TestLazyLoader_WithSamplesTill(t *testing.T) {
 	}
 }
 
+func TestLazyLoaderMaxSamples(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		maxSamples int
+		steps      int
+		wantErr    bool
+	}{
+		{name: "at default limit", steps: DefaultMaxSamplesPerQuery},
+		{name: "over default limit", steps: DefaultMaxSamplesPerQuery + 1, wantErr: true},
+		{name: "lower limit", maxSamples: 1, steps: 2, wantErr: true},
+		{name: "raised limit", maxSamples: DefaultMaxSamplesPerQuery + 1, steps: DefaultMaxSamplesPerQuery + 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ll, err := NewLazyLoader("load 1s", LazyLoaderOpts{MaxSamples: tc.maxSamples})
+			require.NoError(t, err)
+			defer ll.Close()
+
+			end := testStartTime.Add(time.Duration(tc.steps-1) * time.Second)
+			q, err := ll.QueryEngine().NewRangeQuery(t.Context(), ll.Queryable(), nil, "time()", testStartTime, end, time.Second)
+			require.NoError(t, err)
+			defer q.Close()
+
+			err = q.Exec(t.Context()).Err
+			if tc.wantErr {
+				var tooManySamples promql.ErrTooManySamples
+				require.ErrorAs(t, err, &tooManySamples)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestRunTest(t *testing.T) {
 	testData := `
 load 5m

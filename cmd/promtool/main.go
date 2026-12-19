@@ -15,6 +15,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -246,6 +247,7 @@ func main() {
 		"The unit test file.",
 	).Required().ExistingFiles()
 	testRulesDebug := testRulesCmd.Flag("debug", "Enable unit test debugging.").Default("false").Bool()
+	testRulesMaxSamples := testRulesCmd.Flag("query.max-samples", "Maximum number of samples a single query can load into memory. Set to 0 to disable the limit.").Default(strconv.Itoa(promqltest.DefaultMaxSamplesPerQuery)).Int()
 	testRulesDiff := testRulesCmd.Flag("diff", "[Experimental] Print colored differential output between expected & received output.").Default("false").Bool()
 	testRulesIgnoreUnknownFields := testRulesCmd.Flag("ignore-unknown-fields", "Ignore unknown fields in the test files. This is useful when you want to extend rule files with custom metadata. Ensure that those fields are removed before loading them into the Prometheus server as it performs strict checks by default.").Default("false").Bool()
 
@@ -434,6 +436,9 @@ func main() {
 		os.Exit(QueryLabels(serverURL, httpRoundTripper, *queryLabelsMatch, *queryLabelsName, *queryLabelsBegin, *queryLabelsEnd, p))
 
 	case testRulesCmd.FullCommand():
+		if *testRulesMaxSamples < 0 {
+			kingpin.Fatalf("--query.max-samples must be non-negative")
+		}
 		results := io.Discard
 		if *junitOutFile != nil {
 			results = *junitOutFile
@@ -443,6 +448,7 @@ func main() {
 				EnableAtModifier:         true,
 				EnableNegativeOffset:     true,
 				EnableDelayedNameRemoval: promqlEnableDelayedNameRemoval,
+				MaxSamples:               cmp.Or(*testRulesMaxSamples, math.MaxInt),
 			},
 			promtoolParser,
 			*testRulesRun,
